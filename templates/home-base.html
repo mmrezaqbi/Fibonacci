@@ -259,6 +259,10 @@
         <svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M7 14l5-5 5 5"/><path d="M4 4h16"/></svg>
         خروج از انبار
       </a>
+      <a href="{% url 'application:proforma_list' %}" class="{% if section == 'proforma' %}active{% endif %}" {% if section == 'proforma' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+        پیش‌فاکتور
+      </a>
       <a href="{% url 'application:stock_in' %}" class="{% if section == 'stock_in' %}active{% endif %}" {% if section == 'stock_in' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
         ورود به انبار تکی

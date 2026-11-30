@@ -345,7 +345,8 @@ def report_invoices(request):
     itype = request.GET.get("type", "").strip()
     warehouse = request.GET.get("warehouse", "").strip()
 
-    base = Invoice.objects.all()
+    # پیش‌فاکتورهای تاییدنشده/لغوشده جزو فاکتورها نیستند (فهرستشان در بخش «پیش‌فاکتور» است)
+    base = Invoice.objects.filter(status=Invoice.Status.CONFIRMED)
     if q:
         base = base.filter(invoice_search_q(q))
     base = _date_range(base, date_from, date_to)

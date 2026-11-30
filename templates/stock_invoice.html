@@ -1,8 +1,8 @@
 {% extends "home-base.html" %}
 
-{% block title %}{% if is_out %}فاکتور خروج{% else %}فاکتور ورود{% endif %} | سامانه انبارداری{% endblock %}
-{% block page_title %}{% if is_out %}فاکتور خروج از انبار{% else %}فاکتور ورود به انبار{% endif %}{% endblock %}
-{% block page_subtitle %}کالاها را با بارکدخوان، کد کالا یا نام جستجو کنید و همه را یک‌جا ثبت کنید{% endblock %}
+{% block title %}{% if is_proforma %}پیش‌فاکتور{% elif is_out %}فاکتور خروج{% else %}فاکتور ورود{% endif %} | سامانه انبارداری{% endblock %}
+{% block page_title %}{% if is_proforma %}پیش‌فاکتور فروش{% elif is_out %}فاکتور خروج از انبار{% else %}فاکتور ورود به انبار{% endif %}{% endblock %}
+{% block page_subtitle %}{% if is_proforma %}پیش‌فاکتور موجودی انبار را کم نمی‌کند؛ بعد از تایید به فاکتور خروج تبدیل می‌شود{% else %}کالاها را با بارکدخوان، کد کالا یا نام جستجو کنید و همه را یک‌جا ثبت کنید{% endif %}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -273,7 +273,8 @@
      data-search-url="{% url 'application:api_variant_search' %}"
      data-product-search-url="{% url 'application:api_product_search' %}"
      data-variants-url="{% url 'application:api_product_variants' 0 %}"
-     data-submit-url="{% url 'application:api_invoice_submit' %}"
+     data-submit-url="{% if is_proforma %}{% url 'application:api_proforma_submit' %}{% else %}{% url 'application:api_invoice_submit' %}{% endif %}"
+     data-proforma="{% if is_proforma %}1{% endif %}"
      data-default-wh="{{ default_warehouse }}">
   {% csrf_token %}
 
@@ -316,7 +317,7 @@
       </section>
 
       <aside class="card inv-side">
-        <h2>{% if is_out %}مشخصات خروج{% else %}مشخصات ورود{% endif %}</h2>
+        <h2>{% if is_proforma %}مشخصات پیش‌فاکتور{% elif is_out %}مشخصات خروج{% else %}مشخصات ورود{% endif %}</h2>
         {% if is_out %}
         <div class="fld">
           <label for="buyerName">نام خریدار <span style="color: var(--danger)">*</span></label>
@@ -344,7 +345,7 @@
           {% if is_out %}<div class="grand"><span>جمع مبلغ (تومان)</span><b id="tPrice">0</b></div>{% endif %}
         </div>
         <button type="button" class="btn-submit" id="submitBtn" disabled>
-          {% if is_out %}ثبت خروج از انبار{% else %}ثبت ورود به انبار{% endif %}
+          {% if is_proforma %}ثبت پیش‌فاکتور{% elif is_out %}ثبت خروج از انبار{% else %}ثبت ورود به انبار{% endif %}
         </button>
         <label class="sound"><input type="checkbox" id="sound" checked> صدای بوق هنگام اسکن</label>
       </aside>
@@ -352,7 +353,7 @@
 
     <div class="mobile-bar" id="mobileBar">
       <div class="tot"><b id="mLines">0</b> قلم — <b id="mQty">0</b> عدد{% if is_out %}<br>مبلغ: <b id="mPrice">0</b> تومان{% endif %}</div>
-      <button type="button" class="btn-submit" id="mSubmit" disabled>{% if is_out %}ثبت خروج{% else %}ثبت ورود{% endif %}</button>
+      <button type="button" class="btn-submit" id="mSubmit" disabled>{% if is_proforma %}ثبت پیش‌فاکتور{% elif is_out %}ثبت خروج{% else %}ثبت ورود{% endif %}</button>
     </div>
 
     <div class="modal-back" id="pmodal" hidden>
@@ -371,13 +372,13 @@
     </div>
 
     <div class="card done" id="done" hidden>
-      <h2>✔ {% if is_out %}خروج{% else %}ورود{% endif %} با موفقیت ثبت شد</h2>
+      <h2>✔ {% if is_proforma %}پیش‌فاکتور{% elif is_out %}خروج{% else %}ورود{% endif %} با موفقیت ثبت شد</h2>
       <span class="code ltr" id="doneCode"></span>
       <p id="doneInfo"></p>
       <div class="acts">
         <button type="button" class="btn-sm" id="newInv">فاکتور جدید</button>
         <button type="button" class="btn-sm ghost" id="printBtn">چاپ فاکتور</button>
-        <a class="btn-sm ghost" href="{% url 'application:report_transactions' %}" style="display:inline-flex;align-items:center">گزارش تراکنش‌ها</a>
+        {% if is_proforma %}<a class="btn-sm ghost" href="{% url 'application:proforma_list' %}" style="display:inline-flex;align-items:center">فهرست پیش‌فاکتورها</a>{% else %}<a class="btn-sm ghost" href="{% url 'application:report_transactions' %}" style="display:inline-flex;align-items:center">گزارش تراکنش‌ها</a>{% endif %}
       </div>
     </div>
   </div>
@@ -393,6 +394,7 @@
 
   var root = document.getElementById('invoice');
   var IS_OUT = root.getAttribute('data-movement') === 'out';
+  var IS_PRE = root.getAttribute('data-proforma') === '1';   // پیش‌فاکتور: موجودی کم نمی‌شود
   var MOVE = IS_OUT ? 'out' : 'in';
   var SEARCH_URL = root.getAttribute('data-search-url');                  // تطابق دقیق بارکد/کد
   var PRODUCT_SEARCH_URL = root.getAttribute('data-product-search-url');  // جستجوی محصول
@@ -844,8 +846,8 @@
   /* ---------- submit ---------- */
   function setBusy(b) {
     busy = b;
-    submitBtn.textContent = b ? 'در حال ثبت...' : (IS_OUT ? 'ثبت خروج از انبار' : 'ثبت ورود به انبار');
-    mSubmit.textContent = b ? '...' : (IS_OUT ? 'ثبت خروج' : 'ثبت ورود');
+    submitBtn.textContent = b ? 'در حال ثبت...' : (IS_PRE ? 'ثبت پیش‌فاکتور' : (IS_OUT ? 'ثبت خروج از انبار' : 'ثبت ورود به انبار'));
+    mSubmit.textContent = b ? '...' : (IS_PRE ? 'ثبت پیش‌فاکتور' : (IS_OUT ? 'ثبت خروج' : 'ثبت ورود'));
     updateTotals();
   }
 
@@ -926,11 +928,12 @@
     var withPrice = d.type === 'out';
     var ps = $('printSheet'); ps.textContent = '';
     if (d.store_name) ps.appendChild(el('div', 'store', d.store_name));
-    ps.appendChild(el('h1', null, (d.type === 'out' ? 'فاکتور خروج از انبار' : 'فاکتور ورود به انبار')));
+    ps.appendChild(el('h1', null, (d.proforma ? 'پیش‌فاکتور فروش' : (d.type === 'out' ? 'فاکتور خروج از انبار' : 'فاکتور ورود به انبار'))));
     var meta = el('div', 'meta');
     meta.appendChild(el('span', null, 'شماره سند: ' + d.code));
     meta.appendChild(el('span', null, 'تاریخ: ' + d.date));
     meta.appendChild(el('span', null, 'انبار: ' + d.warehouse));
+    if (d.proforma) meta.appendChild(el('span', null, 'وضعیت: تایید نشده — موجودی انبار کسر نشده است'));
     if (withPrice) {
       meta.appendChild(el('span', null, 'نام خریدار: ' + (d.buyer_name || '—')));
       meta.appendChild(el('span', null, 'شماره موبایل خریدار: ' + (d.buyer_phone || '—')));

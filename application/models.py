@@ -254,7 +254,17 @@ class StockTransaction(models.Model):
 
 
 class Invoice(models.Model):
-    """سربرگ فاکتور ورود/خروج. اقلام آن همان StockTransaction هایی هستند که invoice آن‌ها این فاکتور است."""
+    """سربرگ فاکتور ورود/خروج. اقلام آن همان StockTransaction هایی هستند که invoice آن‌ها این فاکتور است.
+
+    پیش‌فاکتور (status=pending) هنوز StockTransaction ندارد و موجودی را کم نمی‌کند؛ اقلامش در
+    InvoiceItem نگه‌داری می‌شود و با «تایید» برای هر قلم یک تراکنش خروج ساخته می‌شود.
+    فاکتورهای معمولی ورود/خروج از ابتدا confirmed هستند.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "پیش‌فاکتور (تایید نشده)"
+        CONFIRMED = "confirmed", "تایید شده"
+        CANCELLED = "cancelled", "لغو شده"
 
     code = models.CharField("شماره فاکتور", max_length=30, unique=True)
     type = models.CharField("نوع", max_length=3, choices=StockTransaction.Type.choices)
@@ -269,6 +279,14 @@ class Invoice(models.Model):
         on_delete=models.SET_NULL, null=True, blank=True, related_name="invoices",
     )
     created_at = models.DateTimeField("تاریخ", auto_now_add=True, db_index=True)
+    status = models.CharField(
+        "وضعیت", max_length=10, choices=Status.choices, default=Status.CONFIRMED, db_index=True,
+    )
+    confirmed_at = models.DateTimeField("تاریخ تایید", null=True, blank=True)
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="تایید‌کننده",
+        on_delete=models.SET_NULL, null=True, blank=True, related_name="confirmed_invoices",
+    )
 
     class Meta:
         verbose_name = "فاکتور"
@@ -277,6 +295,32 @@ class Invoice(models.Model):
 
     def __str__(self):
         return f"{self.code} ({self.get_type_display()})"
+
+
+class InvoiceItem(models.Model):
+    """قلم پیش‌فاکتور. موجودی را تغییر نمی‌دهد؛ فقط تا لحظه‌ی تایید نگه‌داری می‌شود."""
+
+    invoice = models.ForeignKey(
+        Invoice, verbose_name="فاکتور", on_delete=models.CASCADE, related_name="items"
+    )
+    variant = models.ForeignKey(
+        ProductVariant, verbose_name="کالا (رنگ/سایز)", on_delete=models.CASCADE, related_name="invoice_items"
+    )
+    quantity = models.PositiveIntegerField("تعداد", validators=[MinValueValidator(1)])
+    unit_price = models.DecimalField(
+        "قیمت واحد", max_digits=14, decimal_places=0, null=True, blank=True, validators=[MinValueValidator(0)],
+    )
+
+    class Meta:
+        verbose_name = "قلم فاکتور"
+        verbose_name_plural = "اقلام فاکتور"
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["invoice", "variant"], name="unique_invoice_item_variant"),
+        ]
+
+    def __str__(self):
+        return f"{self.quantity} × {self.variant}"
 
 
 class ActivityLog(models.Model):
@@ -295,6 +339,9 @@ class ActivityLog(models.Model):
         CATEGORY = "category", "مدیریت دسته‌بندی"
         SETTINGS = "settings", "تغییر تنظیمات"
         USER_MANAGE = "user_manage", "مدیریت کاربران"
+        PROFORMA_CREATE = "proforma_create", "ثبت پیش‌فاکتور"
+        PROFORMA_CONFIRM = "proforma_confirm", "تایید پیش‌فاکتور"
+        PROFORMA_CANCEL = "proforma_cancel", "لغو پیش‌فاکتور"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name="کاربر",

@@ -12,6 +12,7 @@ _EXACT = {
     "category_list": "categories", "category_edit": "categories", "category_delete": "categories",
     "warehouse_list": "warehouses", "warehouse_detail": "warehouses",
     "reports": "reports", "invoice_detail": "reports",
+    "proforma_list": "proforma", "proforma_new": "proforma", "proforma_detail": "proforma",
     "settings_index": "settings", "store_settings": "settings", "woo_settings": "settings",
     "warehouse_settings": "settings", "warehouse_edit": "settings", "warehouse_delete": "settings",
 }

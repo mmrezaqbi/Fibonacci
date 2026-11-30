@@ -1,0 +1,113 @@
+{% extends "report_base.html" %}
+{% load money_tags %}
+{% load jalali_tags %}
+
+{% block title %}پیش‌فاکتورها | سامانه انبارداری{% endblock %}
+{% block page_title %}پیش‌فاکتورها{% endblock %}
+{% block page_subtitle %}فاکتورهایی که تا زمان تایید، از موجودی انبار کم نمی‌شوند{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  table.report.proformas { min-width: 1000px; }
+  .ltr { direction: ltr; unicode-bidi: embed; }
+  .head-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .head-actions .btn-sm { text-decoration: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if can_create %}
+<div class="head-actions">
+  <a href="{% url 'application:proforma_new' %}" class="btn-sm">+ ثبت پیش‌فاکتور جدید</a>
+</div>
+{% endif %}
+
+<form method="get" class="card filters" role="search">
+  <div class="f grow">
+    <label class="t" for="f-q">جستجو</label>
+    <input type="search" id="f-q" name="q" value="{{ filters.q }}" placeholder="شماره پیش‌فاکتور، شماره موبایل یا نام خریدار..." autocomplete="off">
+  </div>
+  <div class="f">
+    <label class="t" for="f-status">وضعیت</label>
+    <select id="f-status" name="status">
+      <option value="pending"   {% if filters.status == 'pending' %}selected{% endif %}>تایید نشده</option>
+      <option value="confirmed" {% if filters.status == 'confirmed' %}selected{% endif %}>تایید شده</option>
+      <option value="cancelled" {% if filters.status == 'cancelled' %}selected{% endif %}>لغو شده</option>
+      <option value="all"       {% if filters.status == 'all' %}selected{% endif %}>همه</option>
+    </select>
+  </div>
+  <div class="btns">
+    <button type="submit" class="btn-sm">اعمال فیلتر</button>
+    {% if has_filters %}<a href="{% url 'application:proforma_list' %}" class="btn-sm ghost">پاک کردن</a>{% endif %}
+  </div>
+</form>
+
+<section class="stats">
+  <div class="card stat warn">
+    <span>در انتظار تایید</span>
+    <b>{{ summary.pending }}</b>
+    <small>پیش‌فاکتور</small>
+  </div>
+  <div class="card stat good">
+    <span>تایید شده</span>
+    <b>{{ summary.confirmed }}</b>
+    <small>تبدیل به فاکتور خروج</small>
+  </div>
+  <div class="card stat bad">
+    <span>لغو شده</span>
+    <b>{{ summary.cancelled }}</b>
+    <small>پیش‌فاکتور</small>
+  </div>
+  <div class="card stat">
+    <span>جمع مبلغ در انتظار تایید</span>
+    <b>{{ summary.pending_amount|money }}</b>
+    <small>تومان</small>
+  </div>
+</section>
+
+<section class="card panel">
+  <div class="panel-head">
+    <h2>لیست پیش‌فاکتورها <small>({{ total_count }} مورد)</small></h2>
+  </div>
+
+  <div class="table-scroll">
+    <table class="report proformas">
+      <thead>
+        <tr>
+          <th>شماره سند</th><th>تاریخ</th><th>وضعیت</th><th>نام خریدار</th><th>موبایل خریدار</th>
+          <th>انبار</th><th class="num">قلم</th><th class="num">تعداد</th><th class="num">مبلغ (تومان)</th>
+          <th>ثبت‌کننده</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in page_obj %}
+          <tr>
+            <td class="ltr"><a href="{% url 'application:proforma_detail' inv.pk %}">{{ inv.code }}</a></td>
+            <td>{{ inv.created_at|jdatetime }}</td>
+            <td>
+              {% if inv.status == 'pending' %}<span class="badge b-low">تایید نشده</span>
+              {% elif inv.status == 'confirmed' %}<span class="badge b-ok">تایید شده</span>
+              {% else %}<span class="badge b-out">لغو شده</span>{% endif %}
+            </td>
+            <td>{{ inv.buyer_name|default:"—" }}</td>
+            <td class="ltr" style="text-align: right;">{{ inv.buyer_phone|default:"—" }}</td>
+            <td>{{ inv.warehouse }}</td>
+            <td class="num">{{ inv.n_lines }}</td>
+            <td class="num">{{ inv.qty_sum }}</td>
+            <td class="num">{{ inv.amount|money }}</td>
+            <td>{{ inv.created_by.username|default:"—" }}</td>
+            <td><a href="{% url 'application:proforma_detail' inv.pk %}">{% if inv.status == 'pending' %}مشاهده / تایید{% else %}مشاهده{% endif %}</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="11" class="empty">
+            {% if has_filters %}پیش‌فاکتوری با این فیلترها پیدا نشد.{% else %}هیچ پیش‌فاکتور تاییدنشده‌ای وجود ندارد.{% endif %}
+          </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "includes/pager.html" %}
+</section>
+{% endblock %}

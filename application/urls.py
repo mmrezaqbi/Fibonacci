@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import reports, settings_pages, views, warehouses, woo_pages , invoice , categories , exports
+from . import reports, settings_pages, views, warehouses, woo_pages , invoice , categories , exports, proforma
 
 app_name = "application"
 
@@ -21,6 +21,12 @@ urlpatterns = [
     path("api/products/search/", invoice.product_search, name="api_product_search"),
     path("api/product-variants/<int:pk>/", invoice.product_variants, name="api_product_variants"),
     path("api/invoice/submit/", invoice.invoice_submit, name="api_invoice_submit"),
+    path("proforma/", proforma.proforma_list, name="proforma_list"),
+    path("proforma/new/", proforma.proforma_page, name="proforma_new"),
+    path("proforma/<int:pk>/", proforma.proforma_detail, name="proforma_detail"),
+    path("proforma/<int:pk>/confirm/", proforma.proforma_confirm, name="proforma_confirm"),
+    path("proforma/<int:pk>/cancel/", proforma.proforma_cancel, name="proforma_cancel"),
+    path("api/proforma/submit/", proforma.proforma_submit, name="api_proforma_submit"),
     path("categories/", categories.category_list, name="category_list"),
     path("categories/<int:pk>/edit/", categories.category_edit, name="category_edit"),
     path("categories/<int:pk>/delete/", categories.category_delete, name="category_delete"),

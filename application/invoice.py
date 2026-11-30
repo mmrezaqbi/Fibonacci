@@ -28,7 +28,7 @@ from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
@@ -347,6 +347,9 @@ def invoice_detail(request, pk):
     invoice = get_object_or_404(
         Invoice.objects.select_related("warehouse", "created_by"), pk=pk
     )
+    if invoice.status != Invoice.Status.CONFIRMED:
+        # پیش‌فاکتور تاییدنشده/لغوشده صفحه‌ی خودش را دارد
+        return redirect("application:proforma_detail", pk=invoice.pk)
     rows = []
     total_qty = total_amount = 0
     transactions = (
